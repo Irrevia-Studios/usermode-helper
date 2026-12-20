@@ -1,0 +1,4 @@
+/target/
+/bin/usermode-helper
+/usermode_helper.mod
+/usermode_helper.pp

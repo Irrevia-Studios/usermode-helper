@@ -1,0 +1,2 @@
+# Set the site SELinux type for the client tracking provider.
+selinux umh_nfsdcltrack_t

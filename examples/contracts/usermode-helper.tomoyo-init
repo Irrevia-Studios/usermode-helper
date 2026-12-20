@@ -1,0 +1,2 @@
+# Set the site SELinux type for the policy initialization provider.
+selinux umh_tomoyo_init_t

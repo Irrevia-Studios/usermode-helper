@@ -1,0 +1,6 @@
+[build]
+target = "x86_64-unknown-linux-gnu"
+rustc-workspace-wrapper = "./rust_lint_policy.py"
+
+[net]
+offline = true

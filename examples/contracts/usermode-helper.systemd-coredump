@@ -1,0 +1,2 @@
+# Set the site SELinux type for the coredump pipe provider.
+selinux umh_systemd_coredump_t

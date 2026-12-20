@@ -1,0 +1,2 @@
+# Set the site SELinux type for the heartbeat teardown provider.
+selinux umh_ocfs2_hb_ctl_t

@@ -1,0 +1,2 @@
+# The systemd route uses an authorized D-Bus operation.
+selinux umh_shutdown_t

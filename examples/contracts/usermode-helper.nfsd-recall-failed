@@ -1,0 +1,2 @@
+# Set the site SELinux type for the native fencing hook.
+selinux umh_nfsd_recall_failed_t

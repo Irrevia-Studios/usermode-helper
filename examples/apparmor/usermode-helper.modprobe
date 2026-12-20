@@ -1,0 +1,16 @@
+#include <tunables/global>
+
+profile usermode-helper.modprobe {
+  #include <abstractions/base>
+
+  capability sys_module,
+  /usr/bin/kmod rix,
+  /usr/lib/modules/ r,
+  /usr/lib/modules/** r,
+  /etc/modprobe.d/ r,
+  /etc/modprobe.d/*.conf r,
+  /usr/lib/modprobe.d/ r,
+  /usr/lib/modprobe.d/*.conf r,
+  /proc/modules r,
+  /sys/module/** r,
+}

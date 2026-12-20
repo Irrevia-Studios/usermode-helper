@@ -1,0 +1,2 @@
+# Set the site SELinux type for the native spanning tree helper.
+selinux umh_bridge_stp_t

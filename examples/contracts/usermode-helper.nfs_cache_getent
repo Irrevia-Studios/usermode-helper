@@ -1,0 +1,2 @@
+# Set the site SELinux type for the native hostname cache provider.
+selinux umh_nfs_cache_getent_t

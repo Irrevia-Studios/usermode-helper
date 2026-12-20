@@ -1,0 +1,72 @@
+module usermode_helper 1.0;
+
+require {
+    attribute domain;
+    attribute exec_type;
+    attribute file_type;
+    role system_r;
+
+    type bin_t;
+    type etc_t;
+    type kernel_t;
+    type kmod_exec_t;
+    type kmod_t;
+    type ld_so_cache_t;
+    type ld_so_t;
+    type lib_t;
+    type proc_t;
+    type root_t;
+    type security_t;
+    type sysctl_kernel_t;
+    type sysctl_t;
+    type sysfs_t;
+    type usr_t;
+
+    class capability setpcap;
+    class dir { getattr search };
+    class file { entrypoint execute getattr map open read write };
+    class lnk_file { getattr read };
+    class process { rlimitinh setexec siginh transition };
+    class process2 nnp_transition;
+    class security { compute_av compute_create };
+}
+
+type usermode_helper_t, domain;
+type usermode_helper_exec_t, exec_type, file_type;
+type usermode_helper_config_t, file_type;
+role system_r types usermode_helper_t;
+
+# Enter the dispatcher when the kernel launches it.
+allow kernel_t usermode_helper_exec_t:file { execute getattr map open read };
+allow kernel_t usermode_helper_t:process { rlimitinh siginh transition };
+allow kernel_t usermode_helper_t:process2 nnp_transition;
+allow usermode_helper_t usermode_helper_exec_t:file { entrypoint execute getattr map open read };
+type_transition kernel_t usermode_helper_exec_t:process usermode_helper_t;
+
+# Walk the configured executable path, contract, and kernel interfaces.
+allow usermode_helper_t { bin_t etc_t lib_t proc_t root_t security_t sysctl_kernel_t sysctl_t sysfs_t usr_t }:dir { getattr search };
+allow usermode_helper_t { bin_t lib_t proc_t sysfs_t usr_t }:lnk_file { getattr read };
+allow usermode_helper_t usermode_helper_config_t:dir { getattr search };
+allow usermode_helper_t usermode_helper_config_t:file { getattr open read };
+allow usermode_helper_t sysctl_kernel_t:file { getattr open read };
+
+# Use the GNU loader and libraries.
+allow usermode_helper_t { ld_so_t lib_t }:file { execute getattr map open read };
+allow usermode_helper_t ld_so_cache_t:file { getattr map open read };
+
+# Read the process environment, reopen its pinned descriptor, and set exec context.
+allow usermode_helper_t self:dir { getattr search };
+allow usermode_helper_t self:lnk_file { getattr read };
+allow usermode_helper_t self:file { getattr open read write };
+allow usermode_helper_t self:process setexec;
+allow usermode_helper_t self:capability setpcap;
+
+# SELinux create and access queries use read-write transaction files.
+allow usermode_helper_t security_t:file { getattr open read write };
+allow usermode_helper_t security_t:security { compute_av compute_create };
+
+# Reuse the base policy's confined kmod domain.
+allow usermode_helper_t kmod_exec_t:file { execute getattr map open read };
+allow usermode_helper_t kmod_t:process { rlimitinh siginh transition };
+allow usermode_helper_t kmod_t:process2 nnp_transition;
+type_transition usermode_helper_t kmod_exec_t:process kmod_t;
