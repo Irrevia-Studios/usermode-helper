@@ -1,0 +1,72 @@
+name: BSD
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+    branches:
+      - master
+
+permissions: {}
+
+jobs:
+  freebsd:
+    name: FreeBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Tests
+        uses: vmactions/freebsd-vm@83b151f58c6047089f4c80eb5ba2039d158ce093 # v1.5.3
+        with:
+          usesh: true
+          sync: rsync
+          copyback: false
+          prepare: pkg install -y rust
+          run: |
+            cargo build
+            cargo test --tests
+  netbsd:
+    name: NetBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Tests
+        uses: vmactions/netbsd-vm@6334c835de4c04a59fe59f0f8f071e02a2f0bab3 # v1.4.7
+        with:
+          usesh: true
+          sync: rsync
+          copyback: false
+          prepare: |
+            pkg_add rust
+            # We need to use a disk image that actually supports
+            # extended attributes.
+            dd if=/dev/zero of=/disk.img bs=1m count=100
+            vnconfig vnd0 /disk.img
+            newfs -O 2ea /dev/rvnd0a
+            mkdir /mnt/loop
+            mount /dev/vnd0a /mnt/loop
+          run: |
+            cargo build
+            TMPDIR=/mnt/loop cargo test --tests
+  midnight:
+    name: MidnightBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run Tests
+        uses: vmactions/midnightbsd-vm@9a256e5bd9e476e1ac159fa26b997595326ba3a0 # v1.0.5
+        with:
+          usesh: true
+          sync: rsync
+          copyback: false
+          prepare: mport --quiet install rust >/dev/null || true
+          run: |
+            cargo build
+            cargo test --tests
