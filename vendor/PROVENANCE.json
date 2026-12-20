@@ -1,0 +1,207 @@
+{
+  "format": 1,
+  "repositories": [
+    {
+      "repository": "https://github.com/bitflags/bitflags.git",
+      "subtree_path": "vendor/bitflags",
+      "upstream_revision": "80ce9b545acb0bd42150695fc351889cac1d8eb4",
+      "subtree_import_commit": "b89b1b34bcd01458eaafa91e63cf590a4d237569",
+      "packages": [
+        {
+          "name": "bitflags",
+          "version": "2.13.2",
+          "path": "vendor/bitflags",
+          "path_in_upstream": "",
+          "upstream_commit": "80ce9b545acb0bd42150695fc351889cac1d8eb4",
+          "crate_sha256": "3ded4057c258ba199e2d26386d3af3780957ecaee6c4ef4041c6b4b8b97c0b06",
+          "license": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/lucab/caps-rs.git",
+      "subtree_path": "vendor/caps-rs",
+      "upstream_revision": "d5dcf952ada01445b8eacb25fc5a2e37f9941da6",
+      "subtree_import_commit": "371b7a14a13e1da26b638a807ad7a0daa3c573f1",
+      "packages": [
+        {
+          "name": "caps",
+          "version": "0.5.6",
+          "path": "vendor/caps-rs",
+          "path_in_upstream": "",
+          "upstream_commit": "d5dcf952ada01445b8eacb25fc5a2e37f9941da6",
+          "crate_sha256": "fd1ddba47aba30b6a889298ad0109c3b8dcb0e8fc993b459daa7067d46f865e0",
+          "license": "MIT/Apache-2.0"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/rust-lang/cfg-if.git",
+      "subtree_path": "vendor/cfg-if",
+      "upstream_revision": "8b0a2b0fc1fa3b3741b9e72895f390cf499fe36f",
+      "subtree_import_commit": "3bff08bd5c53565b20d6c90088560e3680aae55d",
+      "packages": [
+        {
+          "name": "cfg-if",
+          "version": "1.0.5",
+          "path": "vendor/cfg-if",
+          "path_in_upstream": "",
+          "upstream_commit": "8b0a2b0fc1fa3b3741b9e72895f390cf499fe36f",
+          "crate_sha256": "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600",
+          "license": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/katharostech/cfg_aliases.git",
+      "subtree_path": "vendor/cfg_aliases",
+      "upstream_revision": "e069ce61e00fee423ac1dbe6a897f228f1774716",
+      "subtree_import_commit": "241127a6f60450f86847c6e08e3e4244a6930460",
+      "packages": [
+        {
+          "name": "cfg_aliases",
+          "version": "0.2.2",
+          "path": "vendor/cfg_aliases",
+          "path_in_upstream": "",
+          "upstream_commit": "e069ce61e00fee423ac1dbe6a897f228f1774716",
+          "crate_sha256": "f079e83a288787bcd14a6aea84cee5c87a67c5a3e660c30f557a3d24761b3527",
+          "license": "MIT"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/rust-lang/libc.git",
+      "subtree_path": "vendor/libc",
+      "upstream_revision": "ccc2ff4aaab962f7fde7b8edda7379c045b1ca12",
+      "subtree_import_commit": "c0491abeacb81dcf12c5653115fb198311fd5e4f",
+      "packages": [
+        {
+          "name": "libc",
+          "version": "0.2.191",
+          "path": "vendor/libc",
+          "path_in_upstream": "",
+          "upstream_commit": "ccc2ff4aaab962f7fde7b8edda7379c045b1ca12",
+          "crate_sha256": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+          "license": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/sunfishcode/linux-raw-sys.git",
+      "subtree_path": "vendor/linux-raw-sys",
+      "upstream_revision": "0e2918cf3e366d9c923d4ca05f169b49d826db56",
+      "subtree_import_commit": "b61cd1ecd7e37bd5867fd5566d77c0fb799354f3",
+      "packages": [
+        {
+          "name": "linux-raw-sys",
+          "version": "0.12.1",
+          "path": "vendor/linux-raw-sys",
+          "path_in_upstream": "",
+          "upstream_commit": "0e2918cf3e366d9c923d4ca05f169b49d826db56",
+          "crate_sha256": "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53",
+          "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/nix-rust/nix.git",
+      "subtree_path": "vendor/nix",
+      "upstream_revision": "b5933ca178802b558a667514f717a86b3a1cedcc",
+      "subtree_import_commit": "b90ff49c0a29917411970cb0cebf5bb21e263e4c",
+      "packages": [
+        {
+          "name": "nix",
+          "version": "0.31.3",
+          "path": "vendor/nix",
+          "path_in_upstream": "",
+          "upstream_commit": "b5933ca178802b558a667514f717a86b3a1cedcc",
+          "crate_sha256": "cf20d2fde8ff38632c426f1165ed7436270b44f199fc55284c38276f9db47c3d",
+          "license": "MIT"
+        }
+      ],
+      "patches": [
+        {
+          "path": "vendor/nix/src/sys/prctl.rs",
+          "purpose": "Expose inheritable MDWE through a safe scalar prctl setter."
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/lambda-fairy/rust-errno.git",
+      "subtree_path": "vendor/rust-errno",
+      "upstream_revision": "4e3a9fc63211c0a958036dce5f9dbbeae54f8bc9",
+      "subtree_import_commit": "906f80896c876acffc97a32d7d198e2adafb5c02",
+      "packages": [
+        {
+          "name": "errno",
+          "version": "0.3.15",
+          "path": "vendor/rust-errno",
+          "path_in_upstream": "",
+          "upstream_commit": "4e3a9fc63211c0a958036dce5f9dbbeae54f8bc9",
+          "crate_sha256": "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776",
+          "license": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/bytecodealliance/rustix.git",
+      "subtree_path": "vendor/rustix",
+      "upstream_revision": "4a563ad698b2c20ff848515821023d2265a788d0",
+      "subtree_import_commit": "9c1d3849611b3dec70bd7b31fab2d720e9243db1",
+      "packages": [
+        {
+          "name": "rustix",
+          "version": "1.1.6",
+          "path": "vendor/rustix",
+          "path_in_upstream": "",
+          "upstream_commit": "4a563ad698b2c20ff848515821023d2265a788d0",
+          "crate_sha256": "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa",
+          "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/microsoft/windows-rs.git",
+      "subtree_path": "vendor/windows-rs",
+      "upstream_revision": "32c3144490c016fe496a0aed769bce60987a2e9d",
+      "subtree_import_commit": "5857eee94de4333495bc94ea2f9c017275280bec",
+      "packages": [
+        {
+          "name": "windows-link",
+          "version": "0.2.1",
+          "path": "vendor/windows-rs/crates/libs/link",
+          "path_in_upstream": "crates/libs/link",
+          "upstream_commit": "d468916ac27a36fb8a12bafc1bf5c0ec2fe92238",
+          "crate_sha256": "f0805222e57f7521d6a62e36fa9163bc891acd422f971defe97d64e70d0a4fe5",
+          "license": "MIT OR Apache-2.0"
+        },
+        {
+          "name": "windows-sys",
+          "version": "0.61.2",
+          "path": "vendor/windows-rs/crates/libs/sys",
+          "path_in_upstream": "crates/libs/sys",
+          "upstream_commit": "32c3144490c016fe496a0aed769bce60987a2e9d",
+          "crate_sha256": "ae137229bcbd6cdf0f7b80a31df61766145077ddf49416a728b02cb3921ff3fc",
+          "license": "MIT OR Apache-2.0"
+        }
+      ]
+    },
+    {
+      "repository": "https://github.com/Stebalien/xattr.git",
+      "subtree_path": "vendor/xattr",
+      "upstream_revision": "c0d3de0d4229e496584c4beb5882cbb1739f0632",
+      "subtree_import_commit": "9840c1e60cdcd5bebda289e1037a8917f88b80c0",
+      "packages": [
+        {
+          "name": "xattr",
+          "version": "1.7.0",
+          "path": "vendor/xattr",
+          "path_in_upstream": "",
+          "upstream_commit": "c0d3de0d4229e496584c4beb5882cbb1739f0632",
+          "crate_sha256": "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08",
+          "license": "MIT OR Apache-2.0"
+        }
+      ]
+    }
+  ]
+}

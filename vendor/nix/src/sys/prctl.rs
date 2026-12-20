@@ -32,9 +32,15 @@ libc_enum! {
     impl TryFrom<i32>
 }
 
-fn prctl_set_bool(option: c_int, status: bool) -> Result<()> {
-    let res = unsafe { libc::prctl(option, status as c_ulong, 0, 0, 0) };
+fn prctl_set_ulong(option: c_int, value: c_ulong) -> Result<()> {
+    let unused: c_ulong = 0;
+    // SAFETY: Callers select setters that take one unsigned long and three unused words.
+    let res = unsafe { libc::prctl(option, value, unused, unused, unused) };
     Errno::result(res).map(drop)
+}
+
+fn prctl_set_bool(option: c_int, status: bool) -> Result<()> {
+    prctl_set_ulong(option, c_ulong::from(status))
 }
 
 fn prctl_get_bool(option: c_int) -> Result<bool> {
@@ -203,6 +209,14 @@ pub fn set_no_new_privs() -> Result<()> {
 /// Get the "no new privs" attribute for the calling thread.
 pub fn get_no_new_privs() -> Result<bool> {
     prctl_get_bool(libc::PR_GET_NO_NEW_PRIVS)
+}
+
+/// Enable inheritable memory-deny-write-execute restrictions for the process.
+pub fn set_mdwe_refuse_exec_gain() -> Result<()> {
+    prctl_set_ulong(
+        libc::PR_SET_MDWE,
+        c_ulong::from(libc::PR_MDWE_REFUSE_EXEC_GAIN),
+    )
 }
 
 /// Set the state of the "THP disable" flag for the calling thread. Setting this disables
