@@ -26,8 +26,12 @@ In the binary bundle, it is `bin/usermode-helper`.
 
 The production link uses full link-time optimization in LLD and type-based
 CFI, with position-independent code, stack protection, CET, and eager
-binding. Production panics abort immediately. LLD strips the executable and
-discards its compiler and linker identification section.
+binding. The [register-clearing linker](../zero_call_used_regs.py) applies
+LLVM's `zero-call-used-regs=used` attribute to every function definition in
+the optimized full-LTO module and checks the final module before installing
+the linked executable.
+Production panics abort immediately. LLD strips the executable and discards
+its compiler and linker identification section.
 [Build flags](../build.py)
 
 ## Build for Irrevia

@@ -1,4 +1,4 @@
-# Copyright 2026 usermode-helper contributors
+# Copyright 2026 Irrevia Studios
 # Distributed under the terms of the MIT license
 
 EAPI=8

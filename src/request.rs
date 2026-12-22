@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Irrevia Studios
+// SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 //! Argument and environment contracts for the supported kernel callers.
 
 use core::{

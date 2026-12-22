@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Irrevia Studios
+// SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 //! Restore the default Linux `SIGPIPE` disposition immediately before handoff.
 
 #![deny(unsafe_code)]

@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Irrevia Studios
+// SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 //! Validate and preserve only the environment the kernel caller is expected to supply.
 
 use core::{

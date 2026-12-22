@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Irrevia Studios
+// SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 //! Dispatch supported Linux kernel helper requests.
 
 #![forbid(unsafe_code, unsafe_op_in_unsafe_fn)]

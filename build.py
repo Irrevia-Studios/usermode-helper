@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Irrevia Studios
+# SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 """Build the helper with the pinned irralloc toolchain and executable hardening flags."""
 
 import argparse
@@ -41,7 +44,6 @@ LINK_FLAGS = [
     "-Wl,--gc-sections,-z,defs,-z,relro,-z,now,-z,nodlopen,-z,text",
     "-Wl,--fatal-warnings,--as-needed,-O3,--sort-common,--strip-all",
     "-Wl,-z,noexecstack,-z,retpolineplt,-z,shstk,-z,pack-relative-relocs",
-    "-Wl,--save-temps=opt",
 ]
 POLLY_OPTIONS = [
     "-polly", "-polly-run-dce", "-polly-run-inliner", "-polly-ast-use-context",
@@ -56,7 +58,8 @@ def verified_tool(name, pins, rust_tool=False, platform_build=False):
         return candidate
     version = PINS["rust_version"] if rust_tool else PINS["llvm_version"]
     if candidate and platform_build:
-        families = {"clang": "clang version", "ld.lld": "LLD", "llvm-readelf": "LLVM version"}
+        families = {"clang": "clang version", "ld.lld": "LLD", "llvm-dis": "LLVM version",
+                    "llvm-readelf": "LLVM version"}
         family = families.get(name, name)
         reported = subprocess.check_output([candidate, "--version"], text=True)
         if re.search(rf"\b{family} {re.escape(version)}(?:\s|$)", reported):
@@ -164,6 +167,7 @@ def main():
     rustc = verified_tool("rustc", PINS["rust_tools"], rust_tool=True, platform_build=platform_build)
     clang = verified_tool("clang", PINS["llvm_tools"], platform_build=platform_build)
     lld = verified_tool("ld.lld", PINS["llvm_tools"], platform_build=platform_build)
+    llvm_dis = verified_tool("llvm-dis", PINS["llvm_tools"], platform_build=platform_build)
     library = checked_rust_library(rustc)
 
     checks = RUST_UB_FLAGS if config_enabled("CONFIG_RUST_UB_CHECKS") else RUST_RELEASE_FLAGS
@@ -186,7 +190,8 @@ def main():
         env.pop(key, None)
     seed = layout_seed()
     flags = [
-        *target_flags, *RUST_FLAGS, *checks, f"-Zlayout-seed={seed}", f"-Clinker={clang}",
+        *target_flags, *RUST_FLAGS, *checks, f"-Zlayout-seed={seed}",
+        f"-Clinker={ROOT / 'zero_call_used_regs.py'}", "-Clinker-flavor=gcc",
         f"-Clink-arg=--ld-path={lld}",
     ]
     link_flags = [*LINK_FLAGS, "-Xlinker", f"--script={ROOT / 'linker.ld'}"]
@@ -228,6 +233,8 @@ def main():
     flags.extend(f"-Clink-arg={flag}" for flag in link_flags)
     env.update(
         RUSTC=rustc,
+        ZERO_CALL_REGS_CLANG=clang,
+        ZERO_CALL_REGS_LLVM_DIS=llvm_dis,
         RUSTC_WORKSPACE_WRAPPER=str(ROOT / "rust_lint_policy.py"),
         CARGO_INCREMENTAL="0",
         CARGO_ENCODED_RUSTFLAGS="\x1f".join(flags),

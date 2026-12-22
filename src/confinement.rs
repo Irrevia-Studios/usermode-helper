@@ -1,3 +1,6 @@
+// Copyright (c) 2026 Irrevia Studios
+// SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 //! Require enforcing kernel confinement and remove unneeded capabilities before handoff.
 
 use std::{

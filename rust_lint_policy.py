@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# Copyright (c) 2026 Irrevia Studios
+# SPDX-License-Identifier: BlueOak-1.0.0 OR MIT
+
 """Apply the irralloc rustc policy and strict warnings to owned helper sources."""
 import os
 from pathlib import Path
