@@ -19,7 +19,7 @@ In the binary bundle, it is `bin/usermode-helper`.
 | Option | Effect |
 | --- | --- |
 | `CONFIG_RUST_UB_CHECKS=true` | Enables optimized Rust UB and initialization checks and retains panic messages. |
-| `CONFIG_IRREVIA=true` | Adds SafeStack and leaves runtime symbols to the Irrevia libc. Build against the Irrevia sysroot for deployment. |
+| `CONFIG_IRREVIA=true` | Builds for x86-64-v3 or newer and takes SafeStack support from the Irrevia libc. |
 | `CONFIG_IRREVIA=true python3 build.py --host-safestack-runtime` | Links the pinned Clang SafeStack runtime for a host build. |
 | `CONFIG_POLLY=false` | Turns off the optional Polly passes in the final link. |
 | `USERMODE_HELPER_LAYOUT_SEED` | Reuses a printed layout seed. The value is an unsigned 64-bit decimal. |
@@ -29,5 +29,23 @@ CFI, with position-independent code, stack protection, CET, and eager
 binding. Production panics abort immediately. LLD strips the executable and
 discards its compiler and linker identification section.
 [Build flags](../build.py)
+
+## Build for Irrevia
+
+The [Irrevia ebuild](../usermode-helper-9999.ebuild) installs the executable
+at `/usr/libexec/usermode-helper`. Use that path for
+`CONFIG_STATIC_USERMODEHELPER_PATH`. The build uses the hardened libc's
+startup object, interpreter and SafeStack TLS, along with LLVM libunwind
+for unwinding. The link excludes compiler runtime objects and libraries.
+The packaged LLVM and Rust tools must match the pinned versions.
+
+| Setting | Effect |
+| --- | --- |
+| `CARGO_BUILD_TARGET` or `RUST_TARGET` | Selects a Rust target or target specification file in the ebuild. |
+| `LLVM_TARGET` | Selects the ebuild's Clang target. The default comes from `CHOST`. |
+| `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` | Supplies target CPU, tuning and features. The effective CPU must meet the x86-64-v3 baseline. |
+| `LDFLAGS` | Supplies native link options, including the sysroot and private library search paths. |
+| `USERMODE_HELPER_IRREVIA_LIBDIR` | Points to the installed hardened libc when building manually. The default is `/usr/lib64/irrevia`. |
+| `USERMODE_HELPER_IRREVIA_INTERPRETER` | Selects the deployed interpreter path. The default is `/usr/lib64/irrevia/ld-irrevia-x86-64.so.2`. |
 
 See [verification](verification.md) for checks you can run from this checkout.

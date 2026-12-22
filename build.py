@@ -6,7 +6,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import secrets
+import shlex
 import shutil
 import subprocess
 
@@ -47,11 +49,18 @@ POLLY_OPTIONS = [
 ]
 
 
-def verified_tool(name, pins, rust_tool=False):
-    """Resolve an official binary and reject a same-name or same-version replacement."""
+def verified_tool(name, pins, rust_tool=False, platform_build=False):
+    """Resolve a pinned tool, allowing matching distribution builds for Irrevia."""
     candidate = shutil.which(name)
     if candidate and matches_digest(candidate, pins[name]):
         return candidate
+    version = PINS["rust_version"] if rust_tool else PINS["llvm_version"]
+    if candidate and platform_build:
+        families = {"clang": "clang version", "ld.lld": "LLD", "llvm-readelf": "LLVM version"}
+        family = families.get(name, name)
+        reported = subprocess.check_output([candidate, "--version"], text=True)
+        if re.search(rf"\b{family} {re.escape(version)}(?:\s|$)", reported):
+            return candidate
     rustup = shutil.which("rustup") if rust_tool else None
     if rustup:
         discovered = subprocess.run(
@@ -61,7 +70,6 @@ def verified_tool(name, pins, rust_tool=False):
         candidate = discovered.stdout.strip()
         if discovered.returncode == 0 and candidate and matches_digest(candidate, pins[name]):
             return candidate
-    version = PINS["rust_version"] if rust_tool else PINS["llvm_version"]
     raise SystemExit(f"Put the pinned official {name} {version} binary on PATH.")
 
 
@@ -100,6 +108,44 @@ def layout_seed():
     return configured
 
 
+def irrevia_target(rustc, target, env, flags):
+    """Validate the effective Rust CPU features and select the Clang triple."""
+    command = [rustc, "--target", target, "-Zunstable-options"]
+    spec = json.loads(subprocess.check_output([*command, "--print", "target-spec-json"],
+                                              env=env, text=True))
+    if (spec.get("arch"), spec.get("os"), str(spec.get("target-pointer-width"))) != (
+            "x86_64", "linux", "64"):
+        raise SystemExit("Irrevia requires a Linux x86-64 LP64 Rust target.")
+    cfg = subprocess.check_output([*command, *flags, "--print", "cfg"], env=env, text=True)
+    features = set(re.findall(r'^target_feature="([^"]+)"$', cfg, re.M))
+    baseline = {"avx2", "bmi1", "bmi2", "cmpxchg16b", "f16c", "fma", "lzcnt", "movbe",
+                "popcnt", "sse4.2", "xsave"}
+    if baseline - features:
+        raise SystemExit("Irrevia requires x86-64-v3 target features: " +
+                         ", ".join(sorted(baseline - features)))
+    return env.get("USERMODE_HELPER_LLVM_TARGET") or spec["llvm-target"]
+
+
+def verify_irrevia_link(readelf, executable, interpreter, dependencies):
+    """Check the deployed interpreter, SafeStack binding and actual link inputs."""
+    elf = subprocess.check_output([readelf, "-lWd", "--dyn-syms", "--notes", executable],
+                                 text=True)
+    needed = set(re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", elf))
+    allowed = {"libc-irrevia.so.6", "ld-irrevia-x86-64.so.2", "libm.so.6", "libunwind.so.1"}
+    inputs = shlex.split(dependencies.read_text().replace("\\\n", " "))
+    compiler_runtime = re.compile(r"^(?:(?:lib)?(?:clang_rt|compiler_builtins|gcc|stdc\+\+|supc\+\+|"
+                                  r"atomic|asan|hwasan|lsan|msan|tsan|ubsan|ssp|gomp|omp)|crt(?:begin|end))")
+    runtime_inputs = [path for path in inputs if compiler_runtime.match(Path(path).name)]
+    if (f"[Requesting program interpreter: {interpreter}]" not in elf
+            or "libc-irrevia.so.6" not in needed or needed - allowed or runtime_inputs
+            or not re.search(r"\bTLS\s+GLOBAL\s+DEFAULT\s+UND\s+__safestack_unsafe_stack_ptr@", elf)
+            or not re.search(r"x86 feature:.*\bIBT\b.*\bSHSTK\b", elf)):
+        executable.unlink(missing_ok=True)
+        raise SystemExit("The Irrevia executable failed the runtime link checks. "
+                         f"Dependencies: {', '.join(sorted(needed))}. "
+                         f"Compiler runtime inputs: {', '.join(runtime_inputs)}.")
+
+
 def main():
     arguments = argparse.ArgumentParser(description=__doc__)
     arguments.add_argument(
@@ -113,10 +159,11 @@ def main():
     irrevia = config_enabled("CONFIG_IRREVIA")
     if options.host_safestack_runtime and not irrevia:
         arguments.error("--host-safestack-runtime requires CONFIG_IRREVIA=true")
-    cargo = verified_tool("cargo", PINS["rust_tools"], rust_tool=True)
-    rustc = verified_tool("rustc", PINS["rust_tools"], rust_tool=True)
-    clang = verified_tool("clang", PINS["llvm_tools"])
-    lld = verified_tool("ld.lld", PINS["llvm_tools"])
+    platform_build = irrevia and not options.host_safestack_runtime
+    cargo = verified_tool("cargo", PINS["rust_tools"], rust_tool=True, platform_build=platform_build)
+    rustc = verified_tool("rustc", PINS["rust_tools"], rust_tool=True, platform_build=platform_build)
+    clang = verified_tool("clang", PINS["llvm_tools"], platform_build=platform_build)
+    lld = verified_tool("ld.lld", PINS["llvm_tools"], platform_build=platform_build)
     library = checked_rust_library(rustc)
 
     checks = RUST_UB_FLAGS if config_enabled("CONFIG_RUST_UB_CHECKS") else RUST_RELEASE_FLAGS
@@ -124,35 +171,71 @@ def main():
         name: value for name, value in os.environ.items()
         if not name.startswith("CARGO_PROFILE_RELEASE_")
     }
+    env["RUSTC_BOOTSTRAP"] = "1"
+    target = (env.get("CARGO_BUILD_TARGET") or TARGET) if irrevia else TARGET
+    incoming = env.get("CARGO_ENCODED_RUSTFLAGS")
+    target_flags = (incoming.split("\x1f") if incoming else shlex.split(env.get("RUSTFLAGS", ""))) if irrevia else []
+    if irrevia and not any(flag.startswith(("target-cpu=", "-Ctarget-cpu=")) for flag in target_flags):
+        target_flags.insert(0, "-Ctarget-cpu=x86-64-v3")
+    if irrevia and (target.endswith(".json") or env.get("RUST_TARGET_PATH")):
+        env["CARGO_UNSTABLE_JSON_TARGET_SPEC"] = "true"
+        target_flags.append("-Zunstable-options")
+    if any("sanitizer-cfi-cross-dso" in flag for flag in target_flags):
+        raise SystemExit("Cross-DSO CFI is unsupported by the Irrevia runtime.")
     for key in ("RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_BUILD_RUSTC_WRAPPER"):
         env.pop(key, None)
     seed = layout_seed()
     flags = [
-        *RUST_FLAGS, *checks, f"-Zlayout-seed={seed}", f"-Clinker={clang}",
+        *target_flags, *RUST_FLAGS, *checks, f"-Zlayout-seed={seed}", f"-Clinker={clang}",
         f"-Clink-arg=--ld-path={lld}",
     ]
     link_flags = [*LINK_FLAGS, "-Xlinker", f"--script={ROOT / 'linker.ld'}"]
     if config_enabled("CONFIG_POLLY", "true"):
         link_flags.extend(f"-Wl,-mllvm={option}" for option in POLLY_OPTIONS)
+    std_features = "panic-unwind"
     if irrevia:
+        llvm_target = irrevia_target(rustc, target, env, target_flags)
         flags.extend(("-Zsanitizer=cfi,safestack", "-Zexternal-clangrt"))
+        native_flags = shlex.split(env.get("LDFLAGS", ""))
+        if any("sanitize-cfi-cross-dso" in flag for flag in native_flags):
+            raise SystemExit("Cross-DSO CFI is unsupported by the Irrevia runtime.")
+        link_flags[0:0] = [f"--target={llvm_target}", *native_flags]
         link_flags.append("-fsanitize=safe-stack")
-        if not options.host_safestack_runtime:
-            link_flags.append("-fno-sanitize-link-runtime")
     else:
         flags.append("-Zsanitizer=cfi")
+    if platform_build:
+        std_features += ",system-llvm-libunwind"
+        flags.extend(("-Ctarget-feature=-crt-static", "-Zlink-native-libraries=no"))
+        link_flags = [flag.replace(",-z,retpolineplt", "") for flag in link_flags]
+        libdir = Path(env.get("USERMODE_HELPER_IRREVIA_LIBDIR", "/usr/lib64/irrevia"))
+        interpreter = Path(env.get("USERMODE_HELPER_IRREVIA_INTERPRETER", "/usr/lib64/irrevia/ld-irrevia-x86-64.so.2"))
+        libc_inputs = [libdir / name for name in ("Scrt1.o", "libc-irrevia.so.6", "libc_nonshared.a")]
+        if (not libdir.is_absolute() or not interpreter.is_absolute()
+                or not all(path.is_file() for path in [*libc_inputs, libdir / interpreter.name])):
+            raise SystemExit("Set USERMODE_HELPER_IRREVIA_LIBDIR to the installed Irrevia libc directory.")
+        target_name = Path(target).stem if target.endswith(".json") else target
+        release = ROOT / env.get("CARGO_TARGET_DIR", "target") / target_name / "release"
+        release.mkdir(parents=True, exist_ok=True)
+        dependencies = release / "irrevia-link.d"
+        link_flags.insert(0, f"-L{libdir}")
+        link_flags.extend((
+            "-nostdlib", "-fno-sanitize-link-runtime", "-pie",
+            f"-Wl,-rpath-link,{libdir}", f"-Wl,--dynamic-linker,{interpreter}",
+            "-Wl,--remap-inputs=*/libcompiler_builtins*.rlib=/dev/null",
+            f"-Wl,--dependency-file={dependencies}",
+            *map(str, libc_inputs), "-lm", "-l:libunwind.so.1",
+        ))
     flags.extend(f"-Clink-arg={flag}" for flag in link_flags)
     env.update(
         RUSTC=rustc,
         RUSTC_WORKSPACE_WRAPPER=str(ROOT / "rust_lint_policy.py"),
-        RUSTC_BOOTSTRAP="1",
         CARGO_INCREMENTAL="0",
         CARGO_ENCODED_RUSTFLAGS="\x1f".join(flags),
     )
     # Cargo enables std's backtrace feature by default. Keep the other default.
     command = [
-        cargo, "build", "-Zbuild-std=std,panic_abort", "-Zbuild-std-features=panic-unwind",
-        "--release", "--frozen", "--target", TARGET,
+        cargo, "build", "-Zbuild-std=std,panic_abort", f"-Zbuild-std-features={std_features}",
+        "--release", "--frozen", "--target", target,
         "--config", 'source.crates-io.replace-with="rust-std-vendor"',
         "--config", f"source.rust-std-vendor.directory={json.dumps(str(library / 'vendor'))}",
     ]
@@ -160,6 +243,9 @@ def main():
         command.extend(("--features", "apparmor"))
     print(f"USERMODE_HELPER_LAYOUT_SEED={seed}", flush=True)
     subprocess.run(command, cwd=ROOT, env=env, check=True)
+    if platform_build:
+        readelf = verified_tool("llvm-readelf", PINS["llvm_tools"], platform_build=True)
+        verify_irrevia_link(readelf, release / "usermode-helper", interpreter, dependencies)
 
 
 if __name__ == "__main__":
