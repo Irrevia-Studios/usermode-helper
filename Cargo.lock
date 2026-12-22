@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "libc"
-version = "0.2.191"
+version = "0.2.192"
 
 [[package]]
 name = "linux-raw-sys"

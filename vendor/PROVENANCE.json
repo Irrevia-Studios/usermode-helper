@@ -72,16 +72,16 @@
     {
       "repository": "https://github.com/rust-lang/libc.git",
       "subtree_path": "vendor/libc",
-      "upstream_revision": "ccc2ff4aaab962f7fde7b8edda7379c045b1ca12",
-      "subtree_import_commit": "c0491abeacb81dcf12c5653115fb198311fd5e4f",
+      "upstream_revision": "898887761a5cc756e40aedf055397feb7a77adce",
+      "subtree_import_commit": "54cf98dfabe8ed3248adee9587ac391c38bb7389",
       "packages": [
         {
           "name": "libc",
-          "version": "0.2.191",
+          "version": "0.2.192",
           "path": "vendor/libc",
           "path_in_upstream": "",
-          "upstream_commit": "ccc2ff4aaab962f7fde7b8edda7379c045b1ca12",
-          "crate_sha256": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+          "upstream_commit": "898887761a5cc756e40aedf055397feb7a77adce",
+          "crate_sha256": "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308",
           "license": "MIT OR Apache-2.0"
         }
       ]

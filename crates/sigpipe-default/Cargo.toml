@@ -6,7 +6,7 @@ publish = false
 license.workspace = true
 
 [dependencies]
-libc = "=0.2.191"
+libc = "=0.2.192"
 
 [lints]
 workspace = true
