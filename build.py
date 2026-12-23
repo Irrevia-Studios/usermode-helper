@@ -139,8 +139,12 @@ def verify_irrevia_link(readelf, executable, interpreter, dependencies):
     compiler_runtime = re.compile(r"^(?:(?:lib)?(?:clang_rt|compiler_builtins|gcc|stdc\+\+|supc\+\+|"
                                   r"atomic|asan|hwasan|lsan|msan|tsan|ubsan|ssp|gomp|omp)|crt(?:begin|end))")
     runtime_inputs = [path for path in inputs if compiler_runtime.match(Path(path).name)]
+    startup_notes = set(re.findall(
+        r'hardened_glibc\s+0x00000000\s+Unknown note type: \(0x0000000([34])\)', elf,
+    ))
     if (f"[Requesting program interpreter: {interpreter}]" not in elf
             or "libc-irrevia.so.6" not in needed or needed - allowed or runtime_inputs
+            or startup_notes != {"3", "4"} or re.search(r"\((?:RPATH|RUNPATH)\)", elf)
             or not re.search(r"\bTLS\s+GLOBAL\s+DEFAULT\s+UND\s+__safestack_unsafe_stack_ptr@", elf)
             or not re.search(r"x86 feature:.*\bIBT\b.*\bSHSTK\b", elf)):
         executable.unlink(missing_ok=True)
@@ -214,7 +218,13 @@ def main():
         link_flags = [flag.replace(",-z,retpolineplt", "") for flag in link_flags]
         libdir = Path(env.get("USERMODE_HELPER_IRREVIA_LIBDIR", "/usr/lib64/irrevia"))
         interpreter = Path(env.get("USERMODE_HELPER_IRREVIA_INTERPRETER", "/usr/lib64/irrevia/ld-irrevia-x86-64.so.2"))
-        libc_inputs = [libdir / name for name in ("Scrt1.o", "libc-irrevia.so.6", "libc_nonshared.a")]
+        libc_inputs = [libdir / name for name in (
+            "Scrt1.o", "crtmdweinherit.o", "crttrustedlibs.o", "libc-irrevia.so.6",
+            "libc_nonshared.a", "libm.so.6",
+        )]
+        unwind = libdir / "libunwind.so.1"
+        if unwind.is_file():
+            libc_inputs.append(unwind)
         if (not libdir.is_absolute() or not interpreter.is_absolute()
                 or not all(path.is_file() for path in [*libc_inputs, libdir / interpreter.name])):
             raise SystemExit("Set USERMODE_HELPER_IRREVIA_LIBDIR to the installed Irrevia libc directory.")
@@ -228,7 +238,7 @@ def main():
             f"-Wl,-rpath-link,{libdir}", f"-Wl,--dynamic-linker,{interpreter}",
             "-Wl,--remap-inputs=*/libcompiler_builtins*.rlib=/dev/null",
             f"-Wl,--dependency-file={dependencies}",
-            *map(str, libc_inputs), "-lm", "-l:libunwind.so.1",
+            *map(str, libc_inputs),
         ))
     flags.extend(f"-Clink-arg={flag}" for flag in link_flags)
     env.update(

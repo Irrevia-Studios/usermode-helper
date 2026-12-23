@@ -40,7 +40,16 @@ The [Irrevia ebuild](../usermode-helper-9999.ebuild) installs the executable
 at `/usr/libexec/usermode-helper`. Use that path for
 `CONFIG_STATIC_USERMODEHELPER_PATH`. The build uses the hardened libc's
 startup object, interpreter and SafeStack TLS, along with LLVM libunwind
-for unwinding. The link excludes compiler runtime objects and libraries.
+for unwinding. The link includes `crtmdweinherit.o` and `crttrustedlibs.o`. These
+objects request inheritable MDWE and private default library lookup from
+the ELF interpreter before program initialization. The dispatcher retains
+its runtime confinement checks. The link excludes compiler runtime
+objects and libraries.
+
+Keep the startup objects' LGPL 2.1 notices and linking exceptions with
+binary distributions. Distribute or offer the exact corresponding
+object sources, headers, and rebuild instructions under those terms.
+The Rust source licenses stay unchanged.
 The packaged LLVM and Rust tools must match the pinned versions.
 
 | Setting | Effect |
