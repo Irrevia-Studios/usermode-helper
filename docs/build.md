@@ -38,8 +38,11 @@ its compiler and linker identification section.
 
 The [Irrevia ebuild](../usermode-helper-9999.ebuild) installs the executable
 at `/usr/libexec/usermode-helper`. Use that path for
-`CONFIG_STATIC_USERMODEHELPER_PATH`. The build uses the hardened libc's
-startup object, interpreter and SafeStack TLS, along with LLVM libunwind
+`CONFIG_STATIC_USERMODEHELPER_PATH`. Install `libirralloc.so` in the private
+Irrevia runtime directory used for the libc link. The dispatcher imports the
+allocator's C symbols, and the linker verifies that the allocator is the first
+`DT_NEEDED` entry, followed by the private libc. The build uses the hardened
+libc's startup object, interpreter and SafeStack TLS, along with LLVM libunwind
 for unwinding. The link includes `crtmdweinherit.o` and `crttrustedlibs.o`. These
 objects request inheritable MDWE and private default library lookup from
 the ELF interpreter before program initialization. The dispatcher retains
@@ -58,7 +61,7 @@ The packaged LLVM and Rust tools must match the pinned versions.
 | `LLVM_TARGET` | Selects the ebuild's Clang target. The default comes from `CHOST`. |
 | `RUSTFLAGS` or `CARGO_ENCODED_RUSTFLAGS` | Supplies target CPU, tuning and features. The effective CPU must meet the x86-64-v3 baseline. |
 | `LDFLAGS` | Supplies native link options, including the sysroot and private library search paths. |
-| `USERMODE_HELPER_IRREVIA_LIBDIR` | Points to the installed hardened libc when building manually. The default is `/usr/lib64/irrevia`. |
+| `USERMODE_HELPER_IRREVIA_LIBDIR` | Points to the installed private runtime and allocator when building manually. The default is `/usr/lib64/irrevia`. |
 | `USERMODE_HELPER_IRREVIA_INTERPRETER` | Selects the deployed interpreter path. The default is `/usr/lib64/irrevia/ld-irrevia-x86-64.so.2`. |
 
 See [verification](verification.md) for checks you can run from this checkout.

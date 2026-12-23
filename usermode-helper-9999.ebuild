@@ -13,7 +13,8 @@ LICENSE="|| ( BlueOak-1.0.0 MIT ) Apache-2.0 Apache-2.0-with-LLVM-exceptions Uni
 SLOT="0"
 KEYWORDS=""
 
-RDEPEND="llvm-runtimes/libunwind"
+RDEPEND="dev-libs/irralloc
+	llvm-runtimes/libunwind"
 DEPEND="${RDEPEND}"
 BDEPEND="${PYTHON_DEPS}
 	dev-lang/rust[rust-src]

@@ -18,6 +18,8 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 TARGET = "x86_64-unknown-linux-gnu"
+ALLOCATOR = "libirralloc.so"
+IRREVIA_LIBC = "libc-irrevia.so.6"
 PINS = json.loads((ROOT / "reference/irralloc_dist/packaging/official-toolchain.json").read_text())
 RUST_STD_LOCK_SHA256 = "45e36114b9fbeb1a778c470ea4e3a6e31b9ac2029de0d9a7077abac757ec0b29"
 
@@ -133,8 +135,9 @@ def verify_irrevia_link(readelf, executable, interpreter, dependencies):
     """Check the deployed interpreter, SafeStack binding and actual link inputs."""
     elf = subprocess.check_output([readelf, "-lWd", "--dyn-syms", "--notes", executable],
                                  text=True)
-    needed = set(re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", elf))
-    allowed = {"libc-irrevia.so.6", "ld-irrevia-x86-64.so.2", "libm.so.6", "libunwind.so.1"}
+    needed = re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", elf)
+    allowed = {ALLOCATOR, IRREVIA_LIBC, "ld-irrevia-x86-64.so.2", "libm.so.6", "libunwind.so.1"}
+    libc_allocations = re.findall(r"\bUND\s+((?:malloc|calloc|realloc|free)@\S+)\b", elf)
     inputs = shlex.split(dependencies.read_text().replace("\\\n", " "))
     compiler_runtime = re.compile(r"^(?:(?:lib)?(?:clang_rt|compiler_builtins|gcc|stdc\+\+|supc\+\+|"
                                   r"atomic|asan|hwasan|lsan|msan|tsan|ubsan|ssp|gomp|omp)|crt(?:begin|end))")
@@ -143,13 +146,15 @@ def verify_irrevia_link(readelf, executable, interpreter, dependencies):
         r'hardened_glibc\s+0x00000000\s+Unknown note type: \(0x0000000([34])\)', elf,
     ))
     if (f"[Requesting program interpreter: {interpreter}]" not in elf
-            or "libc-irrevia.so.6" not in needed or needed - allowed or runtime_inputs
+            or needed[:2] != [ALLOCATOR, IRREVIA_LIBC] or set(needed) - allowed or runtime_inputs
+            or libc_allocations
             or startup_notes != {"3", "4"} or re.search(r"\((?:RPATH|RUNPATH)\)", elf)
             or not re.search(r"\bTLS\s+GLOBAL\s+DEFAULT\s+UND\s+__safestack_unsafe_stack_ptr@", elf)
             or not re.search(r"x86 feature:.*\bIBT\b.*\bSHSTK\b", elf)):
         executable.unlink(missing_ok=True)
         raise SystemExit("The Irrevia executable failed the runtime link checks. "
-                         f"Dependencies: {', '.join(sorted(needed))}. "
+                         f"Dependency order: {', '.join(needed)}. "
+                         f"Versioned allocation imports: {', '.join(libc_allocations)}. "
                          f"Compiler runtime inputs: {', '.join(runtime_inputs)}.")
 
 
@@ -218,16 +223,25 @@ def main():
         link_flags = [flag.replace(",-z,retpolineplt", "") for flag in link_flags]
         libdir = Path(env.get("USERMODE_HELPER_IRREVIA_LIBDIR", "/usr/lib64/irrevia"))
         interpreter = Path(env.get("USERMODE_HELPER_IRREVIA_INTERPRETER", "/usr/lib64/irrevia/ld-irrevia-x86-64.so.2"))
+        startup = [libdir / name for name in ("Scrt1.o", "crtmdweinherit.o", "crttrustedlibs.o")]
+        allocator = libdir / ALLOCATOR
         libc_inputs = [libdir / name for name in (
-            "Scrt1.o", "crtmdweinherit.o", "crttrustedlibs.o", "libc-irrevia.so.6",
-            "libc_nonshared.a", "libm.so.6",
+            IRREVIA_LIBC, "libc_nonshared.a", "libm.so.6",
         )]
         unwind = libdir / "libunwind.so.1"
         if unwind.is_file():
             libc_inputs.append(unwind)
         if (not libdir.is_absolute() or not interpreter.is_absolute()
-                or not all(path.is_file() for path in [*libc_inputs, libdir / interpreter.name])):
-            raise SystemExit("Set USERMODE_HELPER_IRREVIA_LIBDIR to the installed Irrevia libc directory.")
+                or not all(path.is_file() for path in [*startup, allocator, *libc_inputs, libdir / interpreter.name])):
+            raise SystemExit("Set USERMODE_HELPER_IRREVIA_LIBDIR to the installed Irrevia runtime "
+                             "directory containing libc and libirralloc.so.")
+        readelf = verified_tool("llvm-readelf", PINS["llvm_tools"], platform_build=True)
+        allocator_elf = subprocess.check_output([readelf, "-Wd", "--dyn-syms", allocator], text=True)
+        allocator_symbols = set(re.findall(r"\bFUNC\s+GLOBAL\s+DEFAULT\s+\d+\s+(\w+)\s*$", allocator_elf, re.M))
+        if (f"Library soname: [{ALLOCATOR}]" not in allocator_elf
+                or f"Shared library: [{IRREVIA_LIBC}]" not in allocator_elf
+                or {"malloc", "calloc", "realloc", "free"} - allocator_symbols):
+            raise SystemExit("Use the Irrevia allocator DSO with the unversioned C allocation ABI.")
         target_name = Path(target).stem if target.endswith(".json") else target
         release = ROOT / env.get("CARGO_TARGET_DIR", "target") / target_name / "release"
         release.mkdir(parents=True, exist_ok=True)
@@ -238,6 +252,8 @@ def main():
             f"-Wl,-rpath-link,{libdir}", f"-Wl,--dynamic-linker,{interpreter}",
             "-Wl,--remap-inputs=*/libcompiler_builtins*.rlib=/dev/null",
             f"-Wl,--dependency-file={dependencies}",
+            *map(str, startup),
+            "-Wl,--push-state,--no-as-needed", str(allocator), "-Wl,--pop-state",
             *map(str, libc_inputs),
         ))
     flags.extend(f"-Clink-arg={flag}" for flag in link_flags)
@@ -261,7 +277,6 @@ def main():
     print(f"USERMODE_HELPER_LAYOUT_SEED={seed}", flush=True)
     subprocess.run(command, cwd=ROOT, env=env, check=True)
     if platform_build:
-        readelf = verified_tool("llvm-readelf", PINS["llvm_tools"], platform_build=True)
         verify_irrevia_link(readelf, release / "usermode-helper", interpreter, dependencies)
 
 
